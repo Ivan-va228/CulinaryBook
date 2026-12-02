@@ -249,6 +249,10 @@ fun MainScreen(
                                     recipe = recipe,
                                     onClick = {
                                         onItemClick(recipe.id)
+                                    },
+                                    isFavorite = recipe.id.toString() in mealViewModel.favoriteIds,
+                                    onFavoriteClick = {
+                                        mealViewModel.toggleFavorite(recipe.id)
                                     }
                                 )
 

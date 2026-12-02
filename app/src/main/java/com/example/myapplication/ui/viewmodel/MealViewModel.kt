@@ -1,7 +1,8 @@
 
 package com.example.myapplication.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -20,8 +21,9 @@ import retrofit2.HttpException
 import com.example.myapplication.data.model.Recipe
 import com.example.myapplication.data.mapper.toRecipe
 import com.example.myapplication.data.remote.MealApiService
+import com.example.myapplication.data.preferences.SettingsDataStore
 
-class MealViewModel : ViewModel() {
+class MealViewModel(application: Application) : AndroidViewModel(application) {
 
     var categories by mutableStateOf<List<String>>(emptyList())
         private set
@@ -54,12 +56,98 @@ class MealViewModel : ViewModel() {
 
     private val requestSemaphore = Semaphore(4)
 
+    private val settingsDataStore = SettingsDataStore(application)
+
+    var favoriteIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    var favoriteRecipes by mutableStateOf<List<Recipe>>(emptyList())
+        private set
+
+    var isLoadingFavorites by mutableStateOf(false)
+        private set
+
+    var favoriteErrorMessage by mutableStateOf<String?>(null)
+        private set
+
+    private var favoriteLoadJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            settingsDataStore.favoriteIds.collect { ids ->
+                favoriteIds = ids
+            }
+        }
+    }
+
     private fun getErrorMessage(e: Exception): String {
         return when (e) {
             is IOException -> "No internet connection. Check your network."
             is HttpException -> "Server error. Please try again later."
             is SerializationException -> "Invalid server response. Please try again."
             else -> "Something went wrong. Please try again."
+        }
+    }
+
+    fun toggleFavorite(id: Int) {
+        viewModelScope.launch {
+            val idString = id.toString()
+
+            val updatedIds = if (idString in favoriteIds) {
+                favoriteIds - idString
+            } else {
+                favoriteIds + idString
+            }
+
+            settingsDataStore.saveFavoriteIds(updatedIds)
+        }
+    }
+
+    fun loadFavoriteRecipes() {
+        val ids = favoriteIds.toList()
+
+        favoriteLoadJob?.cancel()
+
+        if (ids.isEmpty()) {
+            favoriteRecipes = emptyList()
+            isLoadingFavorites = false
+            favoriteErrorMessage = null
+            return
+        }
+
+        favoriteLoadJob = viewModelScope.launch {
+            isLoadingFavorites = true
+            favoriteErrorMessage = null
+
+            try {
+                val loadedRecipes = coroutineScope {
+                    ids.map { id ->
+                        async {
+                            requestSemaphore.withPermit {
+                                val response = MealApiService.api.getMealById(id)
+
+                                val meal = response.meals?.firstOrNull()
+                                    ?: throw SerializationException(
+                                        "Invalid meal response"
+                                    )
+
+                                meal.toRecipe()
+                            }
+                        }
+                    }.awaitAll()
+                }
+
+                if (ids.toSet() == favoriteIds) {
+                    favoriteRecipes = loadedRecipes
+                }
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                favoriteErrorMessage = getErrorMessage(e)
+            } finally {
+                isLoadingFavorites = false
+            }
         }
     }
 
@@ -119,7 +207,6 @@ class MealViewModel : ViewModel() {
 
         val currentRequest = ++requestNumber
 
-        // Скасовуємо попереднє завантаження
         loadJob?.cancel()
 
         loadJob = viewModelScope.launch {

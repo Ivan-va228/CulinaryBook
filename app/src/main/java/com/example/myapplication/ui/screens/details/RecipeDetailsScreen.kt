@@ -18,6 +18,8 @@ import com.example.myapplication.data.model.Recipe
 fun RecipeDetailsScreen(
     recipe: Recipe?,
     isLoading: Boolean = false,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
     onBackClick: () -> Unit
 ) {
     Scaffold(
@@ -36,11 +38,22 @@ fun RecipeDetailsScreen(
                             fontSize = 36.sp
                         )
                     }
+                },
+                actions = {
+                    if (recipe != null) {
+                        IconButton(
+                            onClick = onFavoriteClick
+                        ) {
+                            Text(
+                                text = if (isFavorite) "♥" else "♡",
+                                fontSize = 28.sp
+                            )
+                        }
+                    }
                 }
             )
         }
     ) { padding ->
-
         when {
             isLoading -> {
                 Box(
