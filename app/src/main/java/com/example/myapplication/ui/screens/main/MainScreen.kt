@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -37,6 +38,8 @@ fun MainScreen(
     val categories = mealViewModel.categories
     val displayedRecipes = mealViewModel.recipes.sortedBy { it.name }
     val coroutineScope = rememberCoroutineScope()
+
+    val colorScheme = MaterialTheme.colorScheme
 
     LaunchedEffect(Unit) {
         mealViewModel.loadCategories()
@@ -86,16 +89,27 @@ fun MainScreen(
     }
 
     Scaffold(
+        containerColor = colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Recipe Book")
+                    Text(
+                        text = "Recipe Book",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colorScheme.onSurface
+                    )
                 },
                 actions = {
                     TextButton(onClick = onSettingsClick) {
-                        Text("Settings")
+                        Text(
+                            text = "Settings",
+                            color = colorScheme.primary
+                        )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colorScheme.background
+                )
             )
         }
     ) { padding ->
@@ -116,11 +130,20 @@ fun MainScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 label = {
                     Text("Search recipes")
                 },
                 singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colorScheme.primary,
+                    focusedLabelColor = colorScheme.primary,
+                    cursorColor = colorScheme.primary,
+                    unfocusedBorderColor = colorScheme.outline,
+                    focusedTextColor = colorScheme.onSurface,
+                    unfocusedTextColor = colorScheme.onSurface
+                ),
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         TextButton(
@@ -131,7 +154,10 @@ fun MainScreen(
                                 }
                             }
                         ) {
-                            Text("Clear")
+                            Text(
+                                text = "Clear",
+                                color = colorScheme.primary
+                            )
                         }
                     }
                 }
@@ -164,7 +190,11 @@ fun MainScreen(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(mealViewModel.errorMessage!!)
+                            Text(
+                                text = mealViewModel.errorMessage!!,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colorScheme.onBackground
+                            )
 
                             Spacer(Modifier.height(16.dp))
 
@@ -174,7 +204,11 @@ fun MainScreen(
                                         category,
                                         searchQuery
                                     )
-                                }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colorScheme.primary,
+                                    contentColor = colorScheme.onPrimary
+                                )
                             ) {
                                 Text("Try again")
                             }
@@ -187,7 +221,9 @@ fun MainScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            color = colorScheme.primary
+                        )
                     }
                 }
 
@@ -196,7 +232,9 @@ fun MainScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            color = colorScheme.primary
+                        )
                     }
                 }
 
@@ -211,11 +249,13 @@ fun MainScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                if (isSearching) {
+                                text = if (isSearching) {
                                     "No recipes found for \"$searchQuery\"."
                                 } else {
                                     "No recipes found in this category."
-                                }
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colorScheme.onBackground
                             )
 
                             if (isSearching) {
@@ -224,7 +264,11 @@ fun MainScreen(
                                 Button(
                                     onClick = {
                                         viewModel.clearSearch()
-                                    }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colorScheme.primary,
+                                        contentColor = colorScheme.onPrimary
+                                    )
                                 ) {
                                     Text("Clear search")
                                 }
@@ -239,7 +283,12 @@ fun MainScreen(
                             state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(16.dp)
+                                .padding(horizontal = 16.dp),
+                            contentPadding = PaddingValues(
+                                top = 8.dp,
+                                bottom = 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(
                                 items = displayedRecipes,
@@ -255,8 +304,6 @@ fun MainScreen(
                                         mealViewModel.toggleFavorite(recipe.id)
                                     }
                                 )
-
-                                Spacer(Modifier.height(16.dp))
                             }
 
                             if (mealViewModel.isLoadingMore) {
@@ -267,7 +314,9 @@ fun MainScreen(
                                             .padding(16.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        CircularProgressIndicator()
+                                        CircularProgressIndicator(
+                                            color = colorScheme.primary
+                                        )
                                     }
                                 }
                             }
@@ -285,7 +334,10 @@ fun MainScreen(
                                     mealViewModel.refreshRecipes(category)
                                 }
                             },
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            indicator = {
+                                // Default Material indicator uses the theme colors.
+                            }
                         ) {
                             recipeList()
                         }
